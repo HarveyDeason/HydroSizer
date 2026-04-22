@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HydroSizer - Engineering Calculator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --font-sans: 'Inter', sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+      --color-background-primary: #ffffff;
+      --color-background-secondary: #f8fafc;
+      --color-background-tertiary: #f1f5f9;
+      --color-border-primary: #e2e8f0;
+      --color-border-secondary: #cbd5e1;
+      --color-border-tertiary: #94a3b8;
+      --color-text-primary: #0f172a;
+      --color-text-secondary: #475569;
+      --color-text-tertiary: #64748b;
+      --border-radius-md: 8px;
+      --border-radius-lg: 12px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:var(--font-sans);background:var(--color-background-tertiary);min-height:100vh}
+    .app{padding:1.5rem;max-width:1100px;margin:0 auto}
+    .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;padding-bottom:1.5rem;border-bottom:0.5px solid var(--color-border-tertiary)}
+    .logo{display:flex;align-items:center;gap:14px}
+    .logo-icon{width:40px;height:40px;border-radius:10px;background:#185FA5;display:flex;align-items:center;justify-content:center}
+    .logo-icon svg{width:20px;height:20px;stroke:white;fill:none;stroke-width:2}
+    .logo-text{font-size:22px;font-weight:500;color:var(--color-text-primary);letter-spacing:-0.5px}
+    .logo-text span{color:#185FA5}
+    .logo-sub{font-size:12px;color:var(--color-text-tertiary);margin-top:1px;letter-spacing:0.04em}
+    .export-btn{display:flex;align-items:center;gap:7px;padding:8px 18px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);font-size:13px;color:var(--color-text-secondary);cursor:pointer;transition:all 0.15s}
+    .export-btn:hover{border-color:#185FA5;color:#185FA5}
+    .export-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+    .tabs{display:flex;gap:2px;background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:10px;padding:3px;margin-bottom:1.5rem;width:fit-content}
+    .tab{padding:8px 24px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.15s;color:var(--color-text-secondary);border:none;background:transparent;display:flex;align-items:center;gap:7px}
+    .tab svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+    .tab.active{background:var(--color-background-primary);color:#185FA5;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
+    .grid-3{display:grid;grid-template-columns:280px 1fr 280px;gap:1rem}
+    @media (max-width: 768px) { .grid-3 { grid-template-columns: 1fr; } }
+    .card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:1.25rem}
+    .card-header{display:flex;align-items:center;gap:8px;margin-bottom:1.25rem;padding-bottom:1rem;border-bottom:0.5px solid var(--color-border-tertiary)}
+    .card-header-dot{width:6px;height:6px;border-radius:50%;background:#185FA5;flex-shrink:0}
+    .card-title{font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:0.06em;color:var(--color-text-secondary)}
+    .input-group{margin-bottom:1rem}
+    .input-row{display:flex;align-items:flex-end;gap:6px}
+    .input-label{font-size:11px;color:var(--color-text-tertiary);margin-bottom:5px;font-weight:500;letter-spacing:0.03em}
+    .input-wrap{flex:1}
+    input[type=number]{width:100%;padding:8px 12px;background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);font-size:14px;color:var(--color-text-primary);font-family:var(--font-mono);transition:border-color 0.15s;outline:none}
+    input[type=number]:focus{border-color:#185FA5;background:var(--color-background-primary)}
+    input[type=number]:disabled{opacity:0.45;cursor:not-allowed}
+    .lock-btn{width:34px;height:34px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-tertiary);background:var(--color-background-secondary);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.15s}
+    .lock-btn svg{width:13px;height:13px;stroke:var(--color-text-tertiary);fill:none;stroke-width:2}
+    .lock-btn.locked{border-color:#185FA5;background:#E6F1FB}
+    .lock-btn.locked svg{stroke:#185FA5}
+    .viz-card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:1.25rem;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;gap:1rem}
+    .formula-block{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:1rem;font-family:var(--font-mono);font-size:12px;color:#185FA5;line-height:1.7;width:100%}
+    .var-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:0.75rem}
+    .var-chip{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:10px 12px}
+    .var-chip-label{font-size:10px;color:var(--color-text-tertiary);font-weight:500;letter-spacing:0.04em;margin-bottom:3px}
+    .var-chip-val{font-size:13px;font-family:var(--font-mono);color:var(--color-text-primary);font-weight:500}
+    .analysis-block{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:1rem;font-family:var(--font-mono);font-size:12px;color:var(--color-text-primary);line-height:1.6;white-space:pre-wrap;margin-top:0.5rem}
+    .hero-metric{text-align:center;padding:1.5rem;background:var(--color-background-secondary);border-radius:var(--border-radius-lg);border:0.5px solid var(--color-border-tertiary);margin-bottom:1rem}
+    .hero-num{font-size:42px;font-weight:500;color:#185FA5;letter-spacing:-1px;font-family:var(--font-mono)}
+    .hero-unit{font-size:18px;color:#378ADD}
+    .hero-label{font-size:11px;color:var(--color-text-tertiary);text-transform:uppercase;letter-spacing:0.06em;margin-top:4px}
+    .metrics-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:1rem}
+    .metric-sm{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:12px;text-align:center;border:0.5px solid var(--color-border-tertiary)}
+    .metric-sm-val{font-size:18px;font-weight:500;font-family:var(--font-mono);color:var(--color-text-primary)}
+    .metric-sm-label{font-size:10px;color:var(--color-text-tertiary);text-transform:uppercase;letter-spacing:0.04em;margin-top:3px}
+    .action-btn{width:100%;padding:10px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);font-size:13px;font-weight:500;color:var(--color-text-primary);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:all 0.15s}
+    .action-btn:hover{background:var(--color-background-secondary)}
+    .action-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+    .toggle-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;padding-bottom:1rem;border-bottom:0.5px solid var(--color-border-tertiary)}
+    .toggle-pill{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:500;cursor:pointer;border:0.5px solid;transition:all 0.15s}
+    .toggle-pill.on{background:#E6F1FB;color:#185FA5;border-color:#B5D4F4}
+    .toggle-pill.off{background:var(--color-background-secondary);color:var(--color-text-tertiary);border-color:var(--color-border-tertiary)}
+    .report-toggle{display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:var(--border-radius-md);border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);font-size:13px;color:var(--color-text-secondary);cursor:pointer;transition:all 0.15s;margin-left:0.75rem}
+    .report-toggle.on{background:#E6F1FB;color:#185FA5;border-color:#B5D4F4}
+    .empty-state{text-align:center;padding:2rem 1rem;color:var(--color-text-tertiary);font-size:13px}
+    .section-label{font-size:10px;text-transform:uppercase;letter-spacing:0.06em;font-weight:500;color:var(--color-text-tertiary);margin-bottom:0.75rem}
+    .panel-hidden{display:none}
+    .modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:1000}
+    .modal-content{background:var(--color-background-primary);border-radius:var(--border-radius-lg);padding:1.5rem;max-width:600px;width:90%;max-height:80vh;overflow-y:auto;border:0.5px solid var(--color-border-tertiary)}
+    .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem}
+    .modal-title{font-size:18px;font-weight:600;color:var(--color-text-primary)}
+    .modal-close{cursor:pointer;color:var(--color-text-tertiary);font-size:20px;padding:5px}
+    .modal-body{line-height:1.6}
+    .eq-section{margin-bottom:1.5rem}
+    .eq-title{font-weight:600;color:#185FA5;margin-bottom:0.5rem}
+    .eq-code{background:var(--color-background-secondary);padding:0.75rem;border-radius:var(--border-radius-md);font-family:var(--font-mono);font-size:12px;color:#185FA5;border:0.5px solid var(--color-border-tertiary)}
+  </style>
+</head>
+<body>
+
+
+  <div class="app">
+    <header class="header">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M8 12h8M12 8v8" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <div class="logo-text">Hydro<span>Sizer</span></div>
+          <div class="logo-sub">Engineering suite</div>
+        </div>
+      </div>
+      <button class="export-btn" onclick="exportReport()">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Export report
+      </button>
+      <button class="report-toggle on" id="report-breakdown-toggle" onclick="toggleReportBreakdown()">Hide report breakdown</button>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" id="tab-pipe" onclick="switchTab('pipe')">
+        <svg viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18" stroke-linecap="round"/></svg>
+        Pipe sizing
+      </button>
+      <button class="tab" id="tab-tank" onclick="switchTab('tank')">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18" stroke-linecap="round"/></svg>
+        Tank sizing
+      </button>
+    </div>
+
+    <div id="panel-pipe">
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-header-dot"></div>
+            <span class="card-title">Hydraulic parameters</span>
+          </div>
+
+          <div class="input-group">
+            <div class="input-label">Flowrate (Q) — l/s</div>
+            <div class="input-row">
+              <div class="input-wrap">
+                <input type="number" id="p-q" value="10.000" step="0.1">
+              </div>
+              <button class="lock-btn" id="lock-q" onclick="setLock('flowrate')" title="Calculate flowrate">
+                <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <div class="input-label">Pipe diameter (D) — mm</div>
+            <div class="input-row">
+              <div class="input-wrap">
+                <input type="number" id="p-d" value="100">
+              </div>
+              <button class="lock-btn" id="lock-d" onclick="setLock('diameter')" title="Calculate diameter">
+                <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="input-group" style="margin-bottom:0">
+            <div class="input-label">Velocity (v) — m/s</div>
+            <div class="input-row">
+              <div class="input-wrap">
+                <input type="number" id="p-v" value="1.273" step="0.01">
+              </div>
+              <button class="lock-btn locked" id="lock-v" onclick="setLock('velocity')" title="Calculate velocity">
+                <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="viz-card" id="pipe-viz">
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-header-dot"></div>
+            <span class="card-title">Calculation engine</span>
+          </div>
+          <div class="section-label">Active formula</div>
+          <div class="formula-block" id="formula-display">v = Q / A
+  A = π × (D / 2000)²</div>
+          <div class="section-label" style="margin-top:1rem">Live variables</div>
+          <div class="var-grid">
+            <div class="var-chip">
+              <div class="var-chip-label">Area A</div>
+              <div class="var-chip-val" id="out-area">0.007854 m²</div>
+            </div>
+            <div class="var-chip">
+              <div class="var-chip-label">Flowrate Q</div>
+              <div class="var-chip-val" id="out-q">0.010000 m³/s</div>
+            </div>
+            <div class="var-chip">
+              <div class="var-chip-label">Velocity v</div>
+              <div class="var-chip-val" id="out-v">1.273 m/s</div>
+            </div>
+            <div class="var-chip">
+              <div class="var-chip-label">Diameter D</div>
+              <div class="var-chip-val" id="out-d">0.100 m</div>
+            </div>
+          </div>
+          <div class="section-label" style="margin-top:1rem">Report breakdown</div>
+          <div class="analysis-block" id="pipe-breakdown">Flow, diameter and velocity are used to calculate pipe area and operating condition. The selected formula is shown above.</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="panel-tank" class="panel-hidden">
+      <div class="grid-3">
+        <div style="display:flex;flex-direction:column;gap:1rem">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-header-dot"></div>
+              <span class="card-title">Tank geometry</span>
+            </div>
+            <div class="input-group">
+              <div class="input-label">Tank diameter — m</div>
+              <input type="number" id="t-td" value="5.00" step="0.1" oninput="calcTank()">
+            </div>
+            <div class="input-group">
+              <div class="input-label">Working volume — m³</div>
+              <input type="number" id="t-wv" value="100" step="1" oninput="calcTank()">
+            </div>
+            <div class="input-group">
+              <div class="input-label">Freeboard — m</div>
+              <input type="number" id="t-fb" value="0.5" step="0.05" oninput="calcTank()">
+            </div>
+            <div class="input-group" style="margin-bottom:0">
+              <div class="input-label">Height to C/L — m</div>
+              <input type="number" id="t-hcl" value="0.6" step="0.05" oninput="calcTank()">
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-header-dot"></div>
+              <span class="card-title">Pump & flow</span>
+            </div>
+            <div class="input-group">
+              <div class="input-label">Outlet velocity — m/s</div>
+              <input type="number" id="t-vel" value="1.5" step="0.1" oninput="calcTank()">
+            </div>
+            <div class="input-group" style="margin-bottom:0">
+              <div class="input-label">Outlet diameter — m</div>
+              <input type="number" id="t-pod" value="0.2" step="0.01" oninput="calcTank()">
+            </div>
+          </div>
+        </div>
+
+        <div class="viz-card" id="tank-viz">
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:1rem">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-header-dot"></div>
+              <span class="card-title">Results</span>
+            </div>
+            <div class="hero-metric">
+              <div class="hero-num"><span id="t-total">—</span><span class="hero-unit">m</span></div>
+              <div class="hero-label">Min. overall height</div>
+            </div>
+            <div class="metrics-2">
+              <div class="metric-sm">
+                <div class="metric-sm-val" id="t-wvh">—</div>
+                <div class="metric-sm-label">Working height</div>
+              </div>
+              <div class="metric-sm">
+                <div class="metric-sm-val" id="t-sub">—</div>
+                <div class="metric-sm-label">Submergence</div>
+              </div>
+            </div>
+            <button class="action-btn" onclick="showEquations()">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3" stroke-linecap="round"/></svg>
+              Review workings
+            </button>
+          </div>
+          <div class="card">
+            <div class="section-label">Analysis summary</div>
+            <div class="analysis-block" id="tank-breakdown">Tank height is calculated from working volume, required submergence, inlet/outlet head and freeboard. This section summarizes the main design drivers for your report.</div>
+          </div>
+          <div class="card">
+            <div class="toggle-row">
+              <span class="card-title" style="font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:0.06em;color:var(--color-text-secondary)">Overflow system</span>
+              <button class="toggle-pill off" id="overflow-toggle" onclick="toggleOverflow()">Disabled</button>
+            </div>
+            <div id="overflow-inputs" class="panel-hidden">
+              <div class="input-group">
+                <div class="input-label">Overflow diameter — m</div>
+                <input type="number" id="t-ops" value="0.3" step="0.01" oninput="calcTank()">
+              </div>
+              <div class="input-group" style="margin-bottom:0">
+                <div class="input-label">Discharge coefficient (Cd)</div>
+                <input type="number" id="t-cd" value="0.61" step="0.01" oninput="calcTank()">
+              </div>
+            </div>
+            <div id="overflow-results" class="panel-hidden">
+              <div class="metric-sm">
+                <div class="metric-sm-val" id="t-overflow-q">—</div>
+                <div class="metric-sm-label">Overflow capacity</div>
+              </div>
+            </div>
+            <div id="overflow-empty" class="empty-state">High level overflow bypassed</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="equations-modal" class="modal-overlay" style="display:none" onclick="hideEquations()">
+      <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <h3 class="modal-title">Mathematical Workings</h3>
+          <span class="modal-close" onclick="hideEquations()">×</span>
+        </div>
+        <div class="modal-body">
+          <div class="eq-section">
+            <div class="eq-title">1. Froude Number (FD)</div>
+            <div class="eq-code" id="eq-fd">FD = V / √(g * D) = 1.5 m/s / √(9.81 m/s² * 0.2 m) = 1.072</div>
+          </div>
+          <div class="eq-section">
+            <div class="eq-title">2. Submergence (S)</div>
+            <div class="eq-code" id="eq-sub">S = D * (1 + 2.3 * FD) = 0.2 m * (1 + 2.3 * 1.072) = 0.645 m</div>
+          </div>
+          <div class="eq-section">
+            <div class="eq-title">3. Tank Area (A)</div>
+            <div class="eq-code" id="eq-area">A = π * (TankDiameter / 2)² = π * (5 m / 2)² = 19.635 m²</div>
+          </div>
+          <div class="eq-section">
+            <div class="eq-title">4. Working Volume Height (H_w)</div>
+            <div class="eq-code" id="eq-wvh">H_w = WorkingVolume / A = 100 m³ / 19.635 m² = 5.092 m</div>
+          </div>
+          <div class="eq-section panel-hidden" id="eq-overflow-section">
+            <div class="eq-title">5. Overflow Capacity (Q_overflow)</div>
+            <div class="eq-code" id="eq-ovh">Q_overflow = Cd * A_o * √(2 * g * H_o)<br/>A_o = π * (OverflowDiameter / 2)² = π * (0.3 m / 2)² = 0.071 m²<br/>H_o = Freeboard + OverflowDiameter / 2 = 0.5 m + 0.3 m / 2 = 0.65 m<br/>Q_overflow = 0.61 * 0.071 m² * √(2 * 9.81 m/s² * 0.65 m) = 0.043 m³/s = 43.000 l/s</div>
+          </div>
+          <div class="eq-section">
+            <div class="eq-title">6. Total Height (H_total)</div>
+            <div class="eq-code" id="eq-total">H_total = HeightToCL + S + H_w + Freeboard = 0.6 m + 0.645 m + 5.092 m + 0.5 m = 6.837 m</div>
+          </div>
+          <div class="eq-section">
+            <div class="eq-title">Variable definitions</div>
+            <div class="eq-code">
+              V = outlet velocity (m/s)<br/>
+              g = gravity (9.81 m/s²)<br/>
+              D = outlet diameter or pipe diameter (m)<br/>
+              FD = Froude number<br/>
+              S = submergence depth (m)<br/>
+              A = tank cross-sectional area (m²)<br/>
+              H_w = working volume height (m)<br/>
+              Q_overflow = overflow discharge capacity (m³/s)<br/>
+              Cd = discharge coefficient<br/>
+              A_o = overflow outlet area (m²)<br/>
+              H_total = total minimum tank height (m)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let locked = 'velocity';
+      let overflowOn = false;
+
+      function switchTab(t) {
+        document.getElementById('panel-pipe').style.display = t==='pipe'?'block':'none';
+        document.getElementById('panel-tank').style.display = t==='tank'?'block':'none';
+        document.getElementById('tab-pipe').className = 'tab'+(t==='pipe'?' active':'');
+        document.getElementById('tab-tank').className = 'tab'+(t==='tank'?' active':'');
+        if(t==='tank') calcTank();
+        if(t==='pipe') calcPipe();
+      }
+
+      function setLock(param) {
+        locked = param;
+        ['flowrate','diameter','velocity'].forEach(p => {
+          const el = document.getElementById('lock-'+p[0]);
+          if(el) {
+            el.className = 'lock-btn'+(locked===p?' locked':'');
+            const inp = document.getElementById('p-'+(p==='flowrate'?'q':p==='diameter'?'d':'v'));
+            if(inp) inp.disabled = (locked===p);
+          }
+        });
+        const lockMap = {flowrate:'lock-q',diameter:'lock-d',velocity:'lock-v'};
+        Object.entries(lockMap).forEach(([k,id]) => {
+          const b = document.getElementById(id);
+          if(b) b.className = 'lock-btn'+(locked===k?' locked':'');
+        });
+        calcPipe();
+      }
+
+      function calcPipe() {
+        const qEl=document.getElementById('p-q'), dEl=document.getElementById('p-d'), vEl=document.getElementById('p-v');
+        let Q=parseFloat(qEl.value)||0, D=parseFloat(dEl.value)||0, V=parseFloat(vEl.value)||0;
+        if(locked==='velocity'){
+          const area=Math.PI*Math.pow((D/1000)/2,2);
+          V=area>0?(Q/1000)/area:0;
+          vEl.value=V.toFixed(3);
+          vEl.disabled=true; qEl.disabled=false; dEl.disabled=false;
+        } else if(locked==='flowrate'){
+          const area=Math.PI*Math.pow((D/1000)/2,2);
+          Q=(V*area)*1000;
+          qEl.value=Q.toFixed(3);
+          qEl.disabled=true; vEl.disabled=false; dEl.disabled=false;
+        } else if(locked==='diameter'){
+          D=V>0?Math.sqrt(((Q/1000)/V)/Math.PI)*2*1000:0;
+          dEl.value=D.toFixed(0);
+          dEl.disabled=true; qEl.disabled=false; vEl.disabled=false;
+        }
+        const area=Math.PI*Math.pow((D/1000)/2,2);
+        document.getElementById('out-area').textContent=area.toFixed(6)+' m²';
+        document.getElementById('out-q').textContent=(Q/1000).toFixed(6)+' m³/s';
+        document.getElementById('out-v').textContent=V.toFixed(3)+' m/s';
+        document.getElementById('out-d').textContent=(D/1000).toFixed(3)+' m';
+        const f = {
+          velocity:'v = Q / A\nA = π × (D / 2000)²',
+          flowrate:'Q = v × A\nA = π × (D / 2000)²',
+          diameter:'D = √((4×Q) / (π×v)) × 1000'
+        };
+        document.getElementById('formula-display').textContent=f[locked];
+        drawPipe(D, V, Q);
+        updatePipeAnalysis(Q, D, V, area);
+      }
+
+      function updatePipeAnalysis(Q, D, V, area) {
+        const lockedLabel = locked === 'velocity' ? 'velocity' : locked === 'flowrate' ? 'flowrate' : 'diameter';
+        const summary = `Inputs:\n  • Flowrate Q = ${Q.toFixed(3)} l/s\n  • Pipe diameter D = ${D.toFixed(0)} mm\n  • Velocity v = ${V.toFixed(3)} m/s\n\nCalculated values:\n  • Area A = ${area.toFixed(6)} m²\n  • Flowrate = ${(Q/1000).toFixed(6)} m³/s\n\nAnalysis:\n  • The calculator solves for ${lockedLabel} while holding the other two variables constant.\n  • This ensures the selected hydraulic condition matches the pipe geometry and target flow.\n`;
+        document.getElementById('pipe-breakdown').textContent = summary;
+      }
+
+      function drawPipe(D, V, Q) {
+        const c = document.getElementById('pipe-canvas');
+        if(!c) return;
+        const ctx=c.getContext('2d');
+        const w=c.width, h=c.height;
+        ctx.clearRect(0,0,w,h);
+        const pipeH = Math.min(160, Math.max(20, D/3));
+        const pipeW = w-80;
+        const cx = w/2, cy = h/2;
+        const isDark = window.matchMedia('(prefers-color-scheme:dark)').matches;
+        const textC = isDark?'rgba(255,255,255,0.6)':'rgba(0,0,0,0.4)';
+        const borderC = isDark?'rgba(255,255,255,0.12)':'rgba(0,0,0,0.08)';
+        const accentC = '#185FA5';
+        const fillC = isDark?'rgba(24,95,165,0.15)':'rgba(230,241,251,0.8)';
+
+        ctx.fillStyle=fillC;
+        ctx.strokeStyle=accentC;
+        ctx.lineWidth=1.5;
+        roundRect(ctx, (w-pipeW)/2, cy-pipeH/2, pipeW, pipeH, 6);
+        ctx.fill(); ctx.stroke();
+
+        const numArrows=5;
+        const speed=Math.min(V/5,1);
+        const arrowSpacing=pipeW/(numArrows+1);
+        for(let i=1;i<=numArrows;i++){
+          const ax=(w-pipeW)/2+i*arrowSpacing;
+          drawArrow(ctx, ax, cy, speed, accentC);
+        }
+
+        ctx.fillStyle=textC;
+        ctx.font='11px var(--font-mono, monospace)';
+        ctx.textAlign='center';
+        ctx.fillText('Ø '+D.toFixed(0)+' mm', w/2, cy+pipeH/2+22);
+        ctx.fillText('v = '+V.toFixed(3)+' m/s', w/2, cy-pipeH/2-12);
+      }
+
+      function drawArrow(ctx, x, y, speed, color) {
+        const len=14+speed*20;
+        ctx.strokeStyle=color;
+        ctx.lineWidth=1.5;
+        ctx.globalAlpha=0.4+speed*0.5;
+        ctx.beginPath();
+        ctx.moveTo(x-len/2,y);
+        ctx.lineTo(x+len/2,y);
+        ctx.moveTo(x+len/2-6,y-4);
+        ctx.lineTo(x+len/2,y);
+        ctx.lineTo(x+len/2-6,y+4);
+        ctx.stroke();
+        ctx.globalAlpha=1;
+      }
+
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x+r,y);
+        ctx.lineTo(x+w-r,y);
+        ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+        ctx.lineTo(x+w,y+h-r);
+        ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+        ctx.lineTo(x+r,y+h);
+        ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+        ctx.lineTo(x,y+r);
+        ctx.quadraticCurveTo(x,y,x+r,y);
+        ctx.closePath();
+      }
+
+      function calcTank() {
+        const vel=parseFloat(document.getElementById('t-vel').value)||0;
+        const pod=parseFloat(document.getElementById('t-pod').value)||0.01;
+        const td=parseFloat(document.getElementById('t-td').value)||0.1;
+        const wv=parseFloat(document.getElementById('t-wv').value)||0;
+        const fb=parseFloat(document.getElementById('t-fb').value)||0;
+        const hcl=parseFloat(document.getElementById('t-hcl').value)||0;
+        const ops=parseFloat(document.getElementById('t-ops').value)||0.01;
+
+        const g = 9.81;
+        const cd = parseFloat(document.getElementById('t-cd').value) || 0.61;
+        const FD=vel/Math.sqrt(g*pod);
+        const submergence=(1+2.3*FD)*pod;
+        const tankArea=Math.PI*Math.pow(td/2,2);
+        const wvh=tankArea>0?wv/tankArea:0;
+        const oArea=Math.PI*Math.pow(ops/2,2);
+        const overflowHead = fb + (ops / 2);
+        const overflowQ = overflowOn && oArea > 0 ? cd * oArea * Math.sqrt(2 * g * overflowHead) : 0;
+        const ovHead = 0; // Overflow capacity calculated at freeboard level
+        const total = hcl + submergence + wvh + fb + (overflowOn ? ops : 0);
+        document.getElementById('t-total').textContent=total.toFixed(3);
+        document.getElementById('t-wvh').textContent=wvh.toFixed(3)+'m';
+        document.getElementById('t-sub').textContent=submergence.toFixed(3)+'m';        document.getElementById('t-overflow-q').textContent = (overflowQ * 1000).toFixed(3) + ' l/s';        drawTank(td, wvh, submergence, hcl, fb, ovHead, total, overflowOn, pod);
+        updateEquations(vel, pod, td, wv, fb, hcl, ops, overflowQ, g, cd, FD, submergence, tankArea, wvh, ovHead, total);
+        updateTankAnalysis(vel, pod, td, wv, fb, hcl, ops, overflowQ, FD, submergence, tankArea, wvh, overflowHead, total);
+      }
+
+      function drawTank(td, wvh, sub, hcl, fb, ovh, total, hasOv, pod) {
+        const c=document.getElementById('tank-canvas');
+        if(!c) return;
+        const ctx=c.getContext('2d');
+        const W=c.width, H=c.height;
+        ctx.clearRect(0,0,W,H);
+        const isDark=window.matchMedia('(prefers-color-scheme:dark)').matches;
+        const textC=isDark?'rgba(255,255,255,0.5)':'rgba(0,0,0,0.35)';
+        const borderC=isDark?'rgba(255,255,255,0.1)':'rgba(0,0,0,0.06)';
+        const accentC='#185FA5';
+        const margin=60;
+        const tH=H-80;
+        const tW=Math.min(W*0.5, 140);
+        const tx=(W-tW)/2;
+        const ty=40;
+
+        const scale=total>0?(tH/total):1;
+        const fbH=fb*scale, subH=sub*scale, wvhH=wvh*scale, hclH=hcl*scale, ovhH=(hasOv?ovh:0)*scale;
+
+        function band(yOff, bH, fillColor, label, valStr) {
+          if(bH<1) return;
+          ctx.fillStyle=fillColor;
+          ctx.fillRect(tx, ty+yOff, tW, bH);
+          ctx.fillStyle=textC;
+          ctx.font='10px var(--font-mono, monospace)';
+          ctx.textAlign='right';
+          const midY=ty+yOff+bH/2+3.5;
+          ctx.fillText(label, tx-8, midY);
+          ctx.textAlign='left';
+          if(valStr) ctx.fillText(valStr, tx+tW+8, midY);
+        }
+
+        let y=0;
+        band(y, fbH, isDark?'rgba(255,255,255,0.05)':'rgba(0,0,0,0.03)', 'Freeboard', fb.toFixed(2)+'m');
+        y+=fbH;
+        if(hasOv && ovhH>1){
+          band(y, ovhH, isDark?'rgba(24,95,165,0.2)':'rgba(230,241,251,0.9)', 'OF head', ovh.toFixed(3)+'m');
+          y+=ovhH;
+        }
+        band(y, wvhH, isDark?'rgba(24,95,165,0.3)':'rgba(181,212,244,0.5)', 'Working vol.', wvh.toFixed(2)+'m');
+        y+=wvhH;
+        band(y, subH, isDark?'rgba(24,95,165,0.5)':'rgba(24,95,165,0.25)', 'Submergence', sub.toFixed(3)+'m');
+        y+=subH;
+        band(y, hclH, isDark?'rgba(255,255,255,0.08)':'rgba(0,0,0,0.05)', 'H to C/L', hcl.toFixed(2)+'m');
+
+        ctx.strokeStyle=isDark?'rgba(255,255,255,0.2)':'rgba(0,0,0,0.15)';
+        ctx.lineWidth=1;
+        ctx.strokeRect(tx, ty, tW, tH);
+
+        ctx.strokeStyle=accentC;
+        ctx.lineWidth=1.5;
+        ctx.beginPath();
+        ctx.moveTo(tx-2, ty);
+        ctx.lineTo(tx-2, ty+tH);
+        ctx.stroke();
+
+        const outletY = ty + tH - hcl * scale;
+        const pipeThickness = Math.max(8, Math.min(24, (pod || 0.2) * 80));
+        const pipeStartX = tx + tW;
+        const pipeEndX = pipeStartX + 60;
+
+        ctx.strokeStyle = accentC;
+        ctx.lineWidth = pipeThickness;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pipeStartX, outletY);
+        ctx.lineTo(pipeEndX, outletY);
+        ctx.stroke();
+
+        ctx.fillStyle = accentC;
+        ctx.beginPath();
+        ctx.arc(pipeStartX, outletY, pipeThickness * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = textC;
+        ctx.font='11px var(--font-mono, monospace)';
+        ctx.textAlign='left';
+        ctx.fillText('Outlet connection', pipeEndX + 8, outletY + 4);
+
+        ctx.strokeStyle=accentC;
+        ctx.lineWidth=1.5;
+        ctx.beginPath();
+        ctx.moveTo(tx-2, ty);
+        ctx.lineTo(tx-2, ty+tH);
+        ctx.stroke();
+
+        ctx.fillStyle=isDark?'rgba(255,255,255,0.7)':'rgba(0,0,0,0.7)';
+        ctx.font='500 11px var(--font-mono, monospace)';
+        ctx.textAlign='center';
+        ctx.fillText('Total: '+total.toFixed(2)+'m', W/2, H-10);
+      }
+
+      function toggleOverflow() {
+        overflowOn=!overflowOn;
+        const btn=document.getElementById('overflow-toggle');
+        btn.textContent=overflowOn?'Enabled':'Disabled';
+        btn.className='toggle-pill '+(overflowOn?'on':'off');
+        document.getElementById('overflow-inputs').style.display=overflowOn?'block':'none';        document.getElementById('overflow-results').style.display = overflowOn ? 'block' : 'none';        document.getElementById('overflow-empty').style.display=overflowOn?'none':'block';
+        calcTank();
+      }
+
+      function initCanvas(id, w, h) {
+        const c=document.createElement('canvas');
+        c.id=id; c.width=w; c.height=h;
+        c.style.cssText='width:100%;max-width:'+w+'px';
+        return c;
+      }
+
+      let reportBreakdownVisible = true;
+
+      function toggleReportBreakdown() {
+        reportBreakdownVisible = !reportBreakdownVisible;
+        const blocks = document.querySelectorAll('.analysis-block');
+        blocks.forEach(el => el.style.display = reportBreakdownVisible ? 'block' : 'none');
+        const btn = document.getElementById('report-breakdown-toggle');
+        btn.className = 'report-toggle' + (reportBreakdownVisible ? ' on' : '');
+        btn.textContent = reportBreakdownVisible ? 'Hide report breakdown' : 'Show report breakdown';
+      }
+
+      function showEquations() {
+        document.getElementById('equations-modal').style.display = 'flex';
+      }
+
+      function hideEquations() {
+        document.getElementById('equations-modal').style.display = 'none';
+      }
+
+      function updateEquations(vel, pod, td, wv, fb, hcl, ops, ofr, g, cd, FD, submergence, tankArea, wvh, ovHead, total) {
+        document.getElementById('eq-fd').textContent=`FD = V / √(g * D) = ${vel.toFixed(1)} m/s / √(${g.toFixed(2)} m/s² * ${pod.toFixed(2)} m) = ${FD.toFixed(3)}`;
+        document.getElementById('eq-sub').textContent=`S = D * (1 + 2.3 * FD) = ${pod.toFixed(2)} m * (1 + 2.3 * ${FD.toFixed(3)}) = ${submergence.toFixed(3)} m`;
+        document.getElementById('eq-area').textContent=`A = π * (TankDiameter / 2)² = π * (${td.toFixed(1)} m / 2)² = ${tankArea.toFixed(3)} m²`;
+        document.getElementById('eq-wvh').textContent=`H_w = WorkingVolume / A = ${wv.toFixed(0)} m³ / ${tankArea.toFixed(3)} m² = ${wvh.toFixed(3)} m`;
+        if(overflowOn){
+          document.getElementById('eq-overflow-section').classList.remove('panel-hidden');
+          const oArea = Math.PI * Math.pow(ops/2,2);
+          const overflowHead = fb + (ops / 2);
+          const overflowQ = cd * oArea * Math.sqrt(2 * g * overflowHead);
+          document.getElementById('eq-ovh').innerHTML=`Q_overflow = Cd * A_o * √(2 * g * H_o)<br/>A_o = π * (OverflowDiameter / 2)² = π * (${ops.toFixed(2)} m / 2)² = ${oArea.toFixed(3)} m²<br/>H_o = Freeboard + OverflowDiameter / 2 = ${fb.toFixed(2)} m + ${ops.toFixed(2)} m / 2 = ${overflowHead.toFixed(2)} m<br/>Q_overflow = ${cd.toFixed(2)} * ${oArea.toFixed(3)} m² * √(2 * ${g.toFixed(2)} m/s² * ${overflowHead.toFixed(2)} m) = ${(overflowQ * 1000).toFixed(3)} l/s`;
+        } else {
+          document.getElementById('eq-overflow-section').classList.add('panel-hidden');
+        }
+        document.getElementById('eq-total').textContent=`H_total = HeightToCL + S + H_w + Freeboard${overflowOn ? ' + OverflowDiameter' : ''} = ${hcl.toFixed(2)} m + ${submergence.toFixed(3)} m + ${wvh.toFixed(3)} m + ${fb.toFixed(2)} m${overflowOn ? ' + ' + ops.toFixed(2) + ' m' : ''} = ${total.toFixed(3)} m`;
+      }
+
+      function updateTankAnalysis(vel, pod, td, wv, fb, hcl, ops, overflowQ, FD, submergence, tankArea, wvh, overflowHead, total) {
+        const overflowText = overflowOn ? `• Overflow capacity Q = ${(overflowQ*1000).toFixed(3)} l/s (head = ${overflowHead.toFixed(3)} m)\n` : '';
+        const summary = `Design inputs:\n  • Outlet velocity = ${vel.toFixed(2)} m/s\n  • Outlet diameter = ${pod.toFixed(2)} m\n  • Tank diameter = ${td.toFixed(2)} m\n  • Working volume = ${wv.toFixed(0)} m³\n  • Freeboard = ${fb.toFixed(2)} m\n  • Height to C/L = ${hcl.toFixed(2)} m\n\nCalculated outcomes:\n  • Froude number FD = ${FD.toFixed(3)}\n  • Submergence S = ${submergence.toFixed(3)} m\n  • Tank area A = ${tankArea.toFixed(3)} m²\n  • Working head H_w = ${wvh.toFixed(3)} m\n${overflowText}  • Minimum overall height = ${total.toFixed(3)} m\n\nAnalysis:\n  • Total height includes required submergence, working volume height, height to centerline, freeboard${overflowOn ? ', and overflow outlet height' : ''}.\n  • Overflow capacity shows the maximum flow that can be discharged via gravity at the calculated head.\n`;
+        document.getElementById('tank-breakdown').textContent = summary;
+      }
+
+      function exportReport() {
+        const analysisBlocks = Array.from(document.querySelectorAll('.analysis-block'));
+        const originalDisplays = analysisBlocks.map(el => el.style.display);
+        analysisBlocks.forEach(el => el.style.display = 'block');
+
+        const modal = document.getElementById('equations-modal');
+        const originalModalDisplay = modal.style.display;
+
+        // Capture main content first (modal hidden)
+        html2canvas(document.querySelector('.app'), { scale: 2 }).then(mainCanvas => {
+          // Now show modal and capture it
+          modal.style.display = 'flex';
+          html2canvas(modal, { scale: 2 }).then(modalCanvas => {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+
+            // Add main content
+            const mainImgData = mainCanvas.toDataURL('image/png');
+            const mainAspect = mainCanvas.height / mainCanvas.width;
+            const mainHeight = pdfWidth * mainAspect;
+            pdf.addImage(mainImgData, 'PNG', 0, 0, pdfWidth, mainHeight);
+
+            // Add modal content on new page
+            const modalImgData = modalCanvas.toDataURL('image/png');
+            const modalAspect = modalCanvas.height / modalCanvas.width;
+            const modalHeight = pdfWidth * modalAspect;
+            pdf.addPage();
+            pdf.addImage(modalImgData, 'PNG', 0, 0, pdfWidth, modalHeight);
+
+            pdf.save(`HydroSizer_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+          }).finally(() => {
+            analysisBlocks.forEach((el, index) => el.style.display = originalDisplays[index] || '');
+            modal.style.display = originalModalDisplay;
+          });
+        });
+      }
+
+      window.addEventListener('load', ()=>{
+        const pv=document.getElementById('pipe-viz');
+        const pc=initCanvas('pipe-canvas',400,300);
+        pv.appendChild(pc);
+        const tv=document.getElementById('tank-viz');
+        const tc=initCanvas('tank-canvas',360,480);
+        tv.appendChild(tc);
+
+        document.getElementById('p-q').addEventListener('input', calcPipe);
+        document.getElementById('p-d').addEventListener('input', calcPipe);
+        document.getElementById('p-v').addEventListener('input', calcPipe);
+
+        setLock('velocity');
+        calcPipe();
+        calcTank();
+      });
+    </script>
+</body>
+</html>
